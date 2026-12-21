@@ -58,7 +58,7 @@
 </head>
 
 <body>
-
+    <div id="navSentinel" aria-hidden="true" style="position:absolute;top:0;left:0;width:1px;height:12px;pointer-events:none"></div>
     <a class="skip-link" href="#main">Skip to main content</a>
     <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
         <defs>
@@ -1137,9 +1137,7 @@
 
             var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
             var header = document.getElementById("siteHeader");
-
-            var isScrolled = window.scrollY > 12;
-            if (header && isScrolled) header.classList.add("scrolled");
+            var sentinel = document.getElementById("navSentinel");
 
             var yearEl = document.getElementById("year");
             if (yearEl) yearEl.textContent = new Date().getFullYear();
@@ -1147,21 +1145,26 @@
             var marquee = document.getElementById("marquee");
             if (marquee) marquee.innerHTML += marquee.innerHTML;
 
-            var scrollTicking = false;
-            function updateHeaderOnScroll() {
-                scrollTicking = false;
-                var nextScrolled = window.scrollY > 12;
-                if (header && nextScrolled !== isScrolled) {
-                    isScrolled = nextScrolled;
-                    header.classList.toggle("scrolled", isScrolled);
-                }
+            if (header && sentinel && "IntersectionObserver" in window) {
+                new IntersectionObserver(function (entries) {
+                    header.classList.toggle("scrolled", !entries[0].isIntersecting);
+                }, { threshold: 0 }).observe(sentinel);
+            } else if (header) {
+                var scrollTicking = false, isScrolled = false;
+                window.addEventListener("scroll", function () {
+                    if (!scrollTicking) {
+                        scrollTicking = true;
+                        requestAnimationFrame(function () {
+                            scrollTicking = false;
+                            var next = window.scrollY > 12;
+                            if (next !== isScrolled) {
+                                isScrolled = next;
+                                header.classList.toggle("scrolled", isScrolled);
+                            }
+                        });
+                    }
+                }, { passive: true });
             }
-            window.addEventListener("scroll", function () {
-                if (!scrollTicking) {
-                    scrollTicking = true;
-                    requestAnimationFrame(updateHeaderOnScroll);
-                }
-            }, { passive: true });
 
             var toggle = document.getElementById("navToggle");
             var navLinks = document.getElementById("primaryNav");
@@ -1188,9 +1191,12 @@
                 }
             });
 
-            window.addEventListener("resize", function () {
-                if (window.innerWidth > 980) closeNav();
-            }, { passive: true });
+            var desktopMq = window.matchMedia("(min-width: 981px)");
+            if (desktopMq.addEventListener) {
+                desktopMq.addEventListener("change", function (e) { if (e.matches) closeNav(); });
+            } else if (desktopMq.addListener) {
+                desktopMq.addListener(function (e) { if (e.matches) closeNav(); });
+            }
 
             /* ---------- Scroll reveal ---------- */
             var revealEls = document.querySelectorAll("[data-reveal]");
